@@ -625,10 +625,14 @@ describe('CcxtBroker — getAccount', () => {
     expect(info.realizedPnL).toBe(150)
   })
 
-  it('throws BrokerError when no API credentials', async () => {
+  it('returns zeros when read-only', async () => {
     const acc = new CcxtBroker({ exchange: 'bybit', apiKey: '', apiSecret: '', sandbox: false })
 
-    await expect(acc.init()).rejects.toThrow('No API credentials configured')
+    const info = await acc.getAccount()
+    expect(info.netLiquidation).toBe(0)
+    expect(info.totalCashValue).toBe(0)
+    expect(info.unrealizedPnL).toBe(0)
+    expect(info.realizedPnL).toBe(0)
   })
 })
 

@@ -96,6 +96,7 @@ export class CcxtBroker implements IBroker<CcxtBrokerMeta> {
   private exchange: Exchange
   private exchangeName: string
   private initialized = false
+  readonly readOnly: boolean
   // orderId → ccxtSymbol cache (CCXT needs symbol to cancel)
   private orderSymbolCache = new Map<string, string>()
 
@@ -124,6 +125,8 @@ export class CcxtBroker implements IBroker<CcxtBrokerMeta> {
       options: mergedOptions,
     })
 
+    this.readOnly = !config.apiKey || !config.apiSecret
+
     if (config.sandbox) {
       this.exchange.setSandboxMode(true)
     }
@@ -148,11 +151,9 @@ export class CcxtBroker implements IBroker<CcxtBrokerMeta> {
   // ---- Lifecycle ----
 
   async init(): Promise<void> {
-    if (!this.exchange.apiKey || !this.exchange.secret) {
-      throw new BrokerError(
-        'CONFIG',
-        `No API credentials configured. Set apiKey and apiSecret in accounts.json to enable this account.`,
-      )
+    if (this.readOnly) {
+      this.initialized = true
+      return
     }
 
     const origFetchMarkets = this.exchange.fetchMarkets.bind(this.exchange)
@@ -409,6 +410,10 @@ export class CcxtBroker implements IBroker<CcxtBrokerMeta> {
 
   async getAccount(): Promise<AccountInfo> {
     this.ensureInit()
+
+    if (this.readOnly) {
+      return { netLiquidation: 0, totalCashValue: 0, unrealizedPnL: 0, realizedPnL: 0 }
+    }
 
     try {
       const [balance, rawPositions] = await Promise.all([
